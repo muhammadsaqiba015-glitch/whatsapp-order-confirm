@@ -6,6 +6,7 @@
     "test": "vitest run",
     "postinstall": "prisma generate",
     "build": "remix vite:build",
+    "vercel-build": "prisma generate && prisma db push && remix vite:build",
     "dev": "shopify app dev",
     "config:link": "shopify app config link",
     "generate": "shopify app generate",
