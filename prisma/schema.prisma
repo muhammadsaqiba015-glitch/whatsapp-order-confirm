@@ -1,0 +1,72 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Note that some adapters may set a maximum length for the String type by default, please ensure your strings are long
+// enough when changing adapters.
+// See https://www.prisma.io/docs/orm/reference/prisma-schema-reference#string for more information
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Session {
+  id                  String    @id
+  shop                String
+  state               String
+  isOnline            Boolean   @default(false)
+  scope               String?
+  expires             DateTime?
+  accessToken         String
+  userId              BigInt?
+  firstName           String?
+  lastName            String?
+  email               String?
+  accountOwner        Boolean   @default(false)
+  locale              String?
+  collaborator        Boolean?  @default(false)
+  emailVerified       Boolean?  @default(false)
+  refreshToken        String?
+  refreshTokenExpires DateTime?
+}
+
+model ShopSettings {
+  id                    String   @id @default(cuid())
+  shopDomain            String   @unique
+  enabled               Boolean  @default(true)
+  templateKey           String   @default("confirm_friendly")
+  language              String   @default("en")
+  codGatewayMatch       String   @default("cash on delivery|cod")
+  whatsappPhoneNumberId String? // assigned pool number; falls back to env in MVP
+  brandName             String? // shown in the message; defaults to shop name
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+// status: PENDING | SENT | CONFIRMED | CANCELLED | NO_RESPONSE | FAILED
+// Kept as String (not a Prisma enum) because SQLite — the template's default DB —
+// does not support enums. Switch to an enum if you move to Postgres.
+model Confirmation {
+  id            String    @id @default(cuid())
+  shopDomain    String
+  orderId       String
+  orderName     String
+  customerName  String
+  customerPhone String
+  status        String    @default("PENDING")
+  templateKey   String
+  language      String
+  waMessageId   String?
+  error         String?
+  sentAt        DateTime?
+  respondedAt   DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@unique([shopDomain, orderId])
+  @@index([shopDomain, status])
+  @@index([orderId])
+}
