@@ -16,10 +16,18 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 // POST: inbound messages (we care about quick-reply button taps).
+//
+// This endpoint accepts two kinds of caller:
+//  1. Meta directly — authenticated by the `x-hub-signature-256` HMAC (WA_APP_SECRET).
+//  2. The Supabase/CRM backend relaying a copy of the event — authenticated by a
+//     shared `x-relay-secret` header (RELAY_SHARED_SECRET). Because the published
+//     Meta app can only point its one webhook URL at the CRM, the CRM forwards
+//     inbound WhatsApp events to us; the relay may re-serialize the body, so we
+//     can't rely on the Meta HMAC surviving and use a shared secret instead.
 export const action = async ({ request }: ActionFunctionArgs) => {
   const raw = await request.text();
 
-  if (!verifySignature(raw, request.headers.get("x-hub-signature-256"))) {
+  if (!isAuthentic(raw, request.headers)) {
     return new Response("Invalid signature", { status: 401 });
   }
 
@@ -43,16 +51,35 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   return new Response("OK", { status: 200 });
 };
 
-function verifySignature(raw: string, header: string | null): boolean {
-  const secret = process.env.WA_APP_SECRET;
-  // In mock/dev without a secret configured, skip verification.
-  if (!secret) return true;
-  if (!header) return false;
+function isAuthentic(raw: string, headers: Headers): boolean {
+  const appSecret = process.env.WA_APP_SECRET;
+  const relaySecret = process.env.RELAY_SHARED_SECRET;
+
+  // Path 1: request straight from Meta (or a byte-exact relay) — verify the HMAC.
+  const sig = headers.get("x-hub-signature-256");
+  if (appSecret && sig) return verifyMetaSignature(raw, sig, appSecret);
+
+  // Path 2: relayed from the Supabase/CRM backend — shared secret header.
+  if (relaySecret) {
+    return timingSafeEqualStr(headers.get("x-relay-secret"), relaySecret);
+  }
+
+  // Dev: no secret configured at all → accept (mock provider, local testing).
+  return !appSecret && !relaySecret;
+}
+
+function verifyMetaSignature(raw: string, header: string, secret: string): boolean {
   const expected =
     "sha256=" + crypto.createHmac("sha256", secret).update(raw).digest("hex");
-  const a = Buffer.from(expected);
-  const b = Buffer.from(header);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+  return timingSafeEqualStr(header, expected);
+}
+
+/** Constant-time string compare that never throws on length mismatch. */
+function timingSafeEqualStr(a: string | null, b: string): boolean {
+  if (!a) return false;
+  const ab = Buffer.from(a);
+  const bb = Buffer.from(b);
+  return ab.length === bb.length && crypto.timingSafeEqual(ab, bb);
 }
 
 interface MetaWebhookBody {

@@ -20,21 +20,33 @@ describe("isCodOrder", () => {
 });
 
 describe("extractPhone", () => {
-  it("normalizes to digits only", () => {
+  it("keeps an already-international number (+ prefix)", () => {
     const order = { ...base, shipping_address: { phone: "+92 300 1234567" } } as OrderPayload;
-    expect(extractPhone(order)).toBe("923001234567");
+    expect(extractPhone(order, "92")).toBe("923001234567");
   });
-  it("prefers shipping address over billing", () => {
+  it("converts a local trunk-0 number to E.164", () => {
+    const order = { ...base, shipping_address: { phone: "0300 1234567" } } as OrderPayload;
+    expect(extractPhone(order, "92")).toBe("923001234567");
+  });
+  it("strips the 00 international access code", () => {
+    const order = { ...base, phone: "0092 300 1234567" } as OrderPayload;
+    expect(extractPhone(order, "92")).toBe("923001234567");
+  });
+  it("prepends the country code to a bare subscriber number", () => {
+    const order = { ...base, phone: "300 1234567" } as OrderPayload;
+    expect(extractPhone(order, "92")).toBe("923001234567");
+  });
+  it("prefers shipping address over billing and normalizes it", () => {
     const order = {
       ...base,
       shipping_address: { phone: "03001234567" },
       billing_address: { phone: "03331111111" },
     } as OrderPayload;
-    expect(extractPhone(order)).toBe("03001234567");
+    expect(extractPhone(order, "92")).toBe("923001234567");
   });
   it("returns null when missing or too short", () => {
-    expect(extractPhone(base as OrderPayload)).toBeNull();
-    expect(extractPhone({ ...base, phone: "12" } as OrderPayload)).toBeNull();
+    expect(extractPhone(base as OrderPayload, "92")).toBeNull();
+    expect(extractPhone({ ...base, phone: "12" } as OrderPayload, "92")).toBeNull();
   });
 });
 

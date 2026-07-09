@@ -23,7 +23,13 @@ export async function getSettings(shopDomain: string) {
     update: {},
     // Broadened default so admin-created / "payment pending" test orders (gateway
     // "manual" or empty) are treated as COD too. Merchants can narrow this later.
-    create: { shopDomain, codGatewayMatch: "cash on delivery|cod|manual|cash" },
+    // Both defaults are overridable via env for a fresh shop.
+    create: {
+      shopDomain,
+      codGatewayMatch:
+        process.env.DEFAULT_COD_MATCH || "cash on delivery|cod|manual|cash",
+      defaultCountryCode: process.env.DEFAULT_COUNTRY_CODE || "92",
+    },
   });
 }
 
@@ -57,7 +63,7 @@ export async function handleOrderCreated(
     return existing.id;
   }
 
-  const phone = extractPhone(order);
+  const phone = extractPhone(order, settings.defaultCountryCode);
   if (!phone) {
     console.warn(`[confirmation] no phone for order ${order.name} (${shopDomain})`);
     return null;

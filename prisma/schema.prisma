@@ -41,6 +41,7 @@ model ShopSettings {
   templateKey           String   @default("confirm_friendly")
   language              String   @default("en")
   codGatewayMatch       String   @default("cash on delivery|cod")
+  defaultCountryCode    String   @default("92") // calling code for local-format phones (PK)
   whatsappPhoneNumberId String? // assigned pool number; falls back to env in MVP
   brandName             String? // shown in the message; defaults to shop name
   createdAt             DateTime @default(now())
